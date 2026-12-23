@@ -11,8 +11,13 @@ import a CSV with Date, Description and Amount or Debit/Credit columns.
 Use at most 2,000 rows per file. Confirm suggested categories before relying on
 reports. Re-importing the same file is blocked. Overlapping exports with
 different content can double count rows. The reporting month defaults to the
-latest imported month. A zero change indicator also covers missing or zero
-prior-period baselines.
+latest imported month. Missing or zero prior-period baselines have no percentage change.
+
+Run `npm run test:e2e` in frontend with Chrome installed. It creates a synthetic
+preview account and transactions. Production requires explicit authorization,
+TABLEPROOF_TARGET=production and a dedicated TABLEPROOF_EMAIL and TABLEPROOF_PASSWORD.
+Use TABLEPROOF_SIGNUP=yes for registration only, verify by email and then rerun
+without that flag. Never store credentials in source control or test reports.
 
 ## Deploy from the repository root
 

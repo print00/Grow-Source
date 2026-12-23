@@ -9,28 +9,28 @@ export type DashboardData = {
     revenue: number;
     expenses: number;
     netProfit: number;
-    profitMargin: number;
+    profitMargin: number | null;
     foodCost: number;
-    foodCostPercent: number;
+    foodCostPercent: number | null;
     laborCost: number;
-    laborCostPercent: number;
+    laborCostPercent: number | null;
     primeCost: number;
-    primeCostPercent: number;
+    primeCostPercent: number | null;
     averageDailySales: number;
-    revenueChangePercent: number;
-    profitChangePercent: number;
+    revenueChangePercent: number | null;
+    profitChangePercent: number | null;
   };
   moneyFlow: Array<{
     label: string;
     amount: number;
-    percentOfRevenue: number;
+    percentOfRevenue: number | null;
     tone: string;
   }>;
   topVendors: Array<{
     name: string;
     category: string;
     amount: number;
-    changePercent: number;
+    changePercent: number | null;
   }>;
   transactions: Array<{
     id: string;
@@ -46,7 +46,7 @@ export type DashboardData = {
     label: string;
     amount: number;
     kind: "revenue" | "cogs" | "expense";
-    changePercent: number;
+    changePercent: number | null;
   }>;
   insights: Array<{
     title: string;

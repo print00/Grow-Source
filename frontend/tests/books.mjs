@@ -12,4 +12,13 @@ assert.equal(read('Date,Memo,Amount\n12/1/26,Sales,9.90',"BANK","MONEY_OUT_POSIT
 assert.throws(()=>read("Date,Memo,Amount\n02/31/2026,invalid,1.23"));
 assert.throws(()=>read("Date,Memo,Amount\n02/28/2026,invalid,x"));
 assert.equal(report({},[],"2026-12").metrics.netProfit,0);
+assert.equal(report({},[],"2026-12").metrics.profitMargin,null);
+assert.equal(report({},[],"2026-12").metrics.revenueChangePercent,null);
+const same = read("Date,Memo,Amount\n2026-12-01,Sysco,-10\n2027-01-01,Sysco,-10");
+assert.equal(report({},same,"2027-01").pnlLines[1].changePercent,0);
+assert.equal(report({},same,"2026-12").pnlLines[1].changePercent,null);
+assert.throws(()=>read("Date,Memo,Amount,Amount\n12/1/26,Rent,1,100"),/Duplicate/);
+assert.throws(()=>read("Date,Memo,Amount\n12/1/26,Rent,1$00"),/amount/);
+assert.equal(read("Date,Memo,Amount\n12/1/26,Rent,($10.10)")[0].cents,-1010);
+assert.throws(()=>read("Date,Memo,Amount\n13/32/26,Rent,100"),/date/);
 console.log("P&L and CSV checks passed");

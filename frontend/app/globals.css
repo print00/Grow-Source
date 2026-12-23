@@ -986,3 +986,14 @@ h2 {
     grid-template-columns: 1fr;
   }
 }
+
+.importStatus[role="alert"] {
+  color: var(--danger);
+  background: #fff5f2;
+  border-color: #f0c2b8;
+}
+
+.metricValue, .pnlTotal strong, .profitBadge strong {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

@@ -33,7 +33,8 @@ const tabs: Array<{ id: TabId; label: string; icon: React.ComponentType<{ size?:
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
-  maximumFractionDigits: 0
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
 });
 
 const compactMoney = new Intl.NumberFormat("en-US", {
@@ -43,7 +44,12 @@ const compactMoney = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1
 });
 
-function formatChange(value: number) {
+function percentage(value: number | null) {
+  return value === null ? "N/A" : value.toFixed(1) + "%";
+}
+
+function formatChange(value: number | null) {
+  if (value === null) return "No baseline";
   const sign = value > 0 ? "+" : "";
   return `${sign}${value.toFixed(1)}%`;
 }
@@ -58,7 +64,7 @@ function MetricCard({
   label: string;
   value: string;
   detail: string;
-  trend?: number;
+  trend?: number | null;
   strong?: boolean;
 }) {
   return (
@@ -67,7 +73,7 @@ function MetricCard({
       <div className="metricValue">{value}</div>
       <div className="metricFoot">
         <span>{detail}</span>
-        {trend !== undefined ? (
+        {trend != null ? (
           <span className={trend >= 0 ? "trendUp" : "trendDown"}>
             {trend >= 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
             {formatChange(trend)}
@@ -110,7 +116,7 @@ function Dashboard({ data }: { data: DashboardData }) {
         <div className="profitBadge">
           <span>Net profit</span>
           <strong>{money.format(data.metrics.netProfit)}</strong>
-          <small>{data.metrics.profitMargin.toFixed(1)}% margin</small>
+          <small>{percentage(data.metrics.profitMargin)} margin</small>
         </div>
       </div>
 
@@ -126,17 +132,17 @@ function Dashboard({ data }: { data: DashboardData }) {
         />
         <MetricCard
           label="Food cost"
-          value={`${data.metrics.foodCostPercent.toFixed(1)}%`}
+          value={percentage(data.metrics.foodCostPercent)}
           detail={money.format(data.metrics.foodCost)}
         />
         <MetricCard
           label="Labor cost"
-          value={`${data.metrics.laborCostPercent.toFixed(1)}%`}
+          value={percentage(data.metrics.laborCostPercent)}
           detail={money.format(data.metrics.laborCost)}
         />
         <MetricCard
           label="Prime cost"
-          value={`${data.metrics.primeCostPercent.toFixed(1)}%`}
+          value={percentage(data.metrics.primeCostPercent)}
           detail={money.format(data.metrics.primeCost)}
         />
       </div>
@@ -155,7 +161,7 @@ function Dashboard({ data }: { data: DashboardData }) {
               <div className="barRow" key={item.label}>
                 <div className="barLabel">
                   <span>{item.label}</span>
-                  <strong>{item.percentOfRevenue.toFixed(1)}%</strong>
+                  <strong>{percentage(item.percentOfRevenue)}</strong>
                 </div>
                 <div className="barTrack">
                   <span
@@ -186,7 +192,7 @@ function Dashboard({ data }: { data: DashboardData }) {
                 </div>
                 <div>
                   <strong>{money.format(vendor.amount)}</strong>
-                  <span className={vendor.changePercent > 15 ? "watch" : ""}>
+                  <span className={vendor.changePercent !== null && vendor.changePercent > 15 ? "watch" : ""}>
                     {formatChange(vendor.changePercent)}
                   </span>
                 </div>
@@ -218,6 +224,7 @@ function Transactions({
   const [accountType, setAccountType] = useState<"BANK" | "CREDIT_CARD">("BANK");
   const [signMode, setSignMode] = useState<"AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE">("AUTO");
   const [importStatus, setImportStatus] = useState("");
+  const [importFailed, setImportFailed] = useState(false);
   const [importing, setImporting] = useState(false);
   const questionable = data.transactions.filter((transaction) => transaction.confidence !== "high");
   const filtered = selected === "review" ? questionable : data.transactions;
@@ -228,6 +235,7 @@ function Transactions({
       return;
     }
 
+    setImportFailed(false);
     setImporting(true);
     setImportStatus("");
     try {
@@ -238,6 +246,7 @@ function Transactions({
       });
       setImportStatus("CSV imported and normalized. Review any low-confidence categories below.");
     } catch (error) {
+      setImportFailed(true);
       setImportStatus(error instanceof Error ? error.message : "Check the CSV columns.");
     } finally {
       setImporting(false);
@@ -290,7 +299,7 @@ function Transactions({
         </p>
       </section>
 
-      {importStatus ? <div className="importStatus">{importStatus}</div> : null}
+      {importStatus ? <div className="importStatus" role={importFailed ? "alert" : "status"}>{importStatus}</div> : null}
 
       <div className="reviewStrip">
         <AlertTriangle size={22} />
@@ -326,7 +335,7 @@ function Transactions({
             </div>
             <select value={transaction.confidence === "high" ? transaction.category : ""} onChange={event=>{
               setImportStatus("");
-              onCategory(transaction.id,event.target.value).catch(()=>setImportStatus("Could not save the category. Try again."));
+              onCategory(transaction.id,event.target.value).catch(()=>{setImportFailed(true);setImportStatus("Could not save the category. Try again.");});
             }} aria-label={`Category for ${transaction.vendor}`}>
               {transaction.confidence !== "high" && <option value="" disabled>{transaction.category} (suggested)</option>}
               <option>Revenue</option>
@@ -371,7 +380,7 @@ function ProfitAndLoss({ data }: { data: DashboardData }) {
               <span>{line.kind === "revenue" ? "Money in" : "Money out"}</span>
             </div>
             <span className={line.amount >= 0 ? "credit" : "debit"}>{money.format(line.amount)}</span>
-            <small>{formatChange(line.changePercent)} vs last month</small>
+            <small>{line.changePercent === null ? "No prior baseline" : formatChange(line.changePercent) + " vs last month"}</small>
           </div>
         ))}
         <div className="pnlTotal">
@@ -385,7 +394,7 @@ function ProfitAndLoss({ data }: { data: DashboardData }) {
           </div>
           <div>
             <span>Profit margin</span>
-            <strong>{data.metrics.profitMargin.toFixed(1)}%</strong>
+            <strong>{percentage(data.metrics.profitMargin)}</strong>
           </div>
         </div>
       </section>

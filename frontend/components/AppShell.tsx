@@ -78,6 +78,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
   const [password, setPassword] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   const title = useMemo(
@@ -88,6 +89,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
+    setNotice("");
     setError("");
     try {
       const auth = backend().auth;
@@ -97,12 +99,16 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
         if (!data?.session) {
           setMode("login");
           setPassword("");
-          setError("Check your email for a verification link, then sign in.");
+          setNotice("Check your email for a verification link, then sign in.");
           return;
         }
       } else {
         const {error} = await auth.signIn.email({email:email.trim(),password});
-        if (error) throw Error("Check your email and password and verify your account before signing in.");
+        if (error?.code === "EMAIL_NOT_VERIFIED") {
+          setNotice("Verify your email before signing in. Check your inbox for a verification link.");
+          return;
+        }
+        if (error) throw Error("Check your email and password and try again.");
       }
       await onAuthenticated();
     } catch (caught) {
@@ -131,11 +137,11 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
 
       <section className="authCard">
         <div className="authSwitch">
-          <button className={mode === "login" ? "active" : ""} onClick={() => setMode("login")} type="button">
+          <button className={mode === "login" ? "active" : ""} disabled={busy} onClick={() => {setMode("login"); setError(""); setNotice("");}} type="button">
             <LockKeyhole size={17} />
             Sign in
           </button>
-          <button className={mode === "register" ? "active" : ""} onClick={() => setMode("register")} type="button">
+          <button className={mode === "register" ? "active" : ""} disabled={busy} onClick={() => {setMode("register"); setError(""); setNotice("");}} type="button">
             <UserPlus size={17} />
             New restaurant
           </button>
@@ -158,12 +164,13 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
 
           <label>
             Email
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           </label>
           <label>
             Password
             <input
               type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
               minLength={8}
               onChange={(event) => setPassword(event.target.value)}
@@ -171,7 +178,8 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
             />
           </label>
 
-          {error ? <p className="formError">{error}</p> : null}
+          {notice && <p className="demoHint" role="status">{notice}</p>}
+          {error ? <p className="formError" role="alert">{error}</p> : null}
 
           <button className="primaryButton authSubmit" type="submit" disabled={busy}>
             {busy ? <Loader2 className="spin" size={18} /> : null}
