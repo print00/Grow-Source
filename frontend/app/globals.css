@@ -7,8 +7,8 @@
   --panel-soft: #f7f9f6;
   --sidebar: #141a16;
   --profit: #16734b;
-  --food: #cf6538;
-  --labor: #386ea8;
+  --direct: #cf6538;
+  --operating: #386ea8;
   --rent: #7c5aa6;
   --delivery: #b07a20;
   --other: #737c74;
@@ -422,12 +422,12 @@ h2 {
   background: var(--profit);
 }
 
-.food {
-  background: var(--food);
+.direct {
+  background: var(--direct);
 }
 
-.labor {
-  background: var(--labor);
+.operating {
+  background: var(--operating);
 }
 
 .rent {
@@ -997,3 +997,6 @@ h2 {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+
+.reportNote { margin: 14px 22px; color: var(--muted); }
+.transactionRow select { min-width: 0; }

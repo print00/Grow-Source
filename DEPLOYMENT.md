@@ -1,13 +1,20 @@
-# TableProof on AWS
+# Grow on AWS
 
 The live app is [grow-source](https://grow-source.amplify.app) in us-east-2.
 Next.js uses Amplify Gen 3 Auth and PostgreSQL through the browser SDK.
 The Spring Boot demo remains in the repository as a separate implementation.
 Its in-memory accounts and demo records are separate from Amplify.
 
-Use New restaurant to register. In production, open the verification email
-before signing in. Each account owns one restaurant. In Transactions,
+Use Create account to register. In production, open the verification email
+before signing in. Each account owns one business. In Transactions,
 import a CSV with Date, Description and Amount or Debit/Credit columns.
+Optionally supply a Category column matching the grouped list in Transactions.
+Income less direct costs gives gross profit. Operating expenses reduce net profit.
+Transfers, owner funding, loan principal and other non-P&L rows remain in
+Transactions and are excluded from reports. Review all suggested categories.
+Existing workspace records and old category values remain in PostgreSQL.
+Grow displays their business equivalents without rewriting history.
+
 Use at most 2,000 rows per file. Confirm suggested categories before relying on
 reports. Re-importing the same file is blocked. Overlapping exports with
 different content can double count rows. The reporting month defaults to the

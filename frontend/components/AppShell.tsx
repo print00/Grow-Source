@@ -2,13 +2,13 @@
 
 import { Building2, Loader2, LockKeyhole, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { backend, workspace, entries, upload, type Restaurant } from "../lib/api";
+import { backend, workspace, entries, upload, type Business } from "../lib/api";
 import { report, type Row } from "../lib/books";
-import { RestaurantDashboard } from "./RestaurantDashboard";
+import { BusinessDashboard } from "./BusinessDashboard";
 
 export function AppShell() {
   const [user,setUser] = useState("");
-  const [restaurant,setRestaurant] = useState<Restaurant|null>(null);
+  const [business,setBusiness] = useState<Business|null>(null);
   const [rows,setRows] = useState<Row[]>([]);
   const [month,setMonth] = useState("");
   const [loading,setLoading] = useState(true);
@@ -27,7 +27,7 @@ export function AppShell() {
     const saved = await entries(place.owner_id);
     setRows(saved);
     setMonth(saved[0]?.posted.slice(0,7) || new Date().toISOString().slice(0,7));
-    setRestaurant(place);
+    setBusiness(place);
     setUser(ownerName);
   }
 
@@ -44,26 +44,26 @@ export function AppShell() {
   if (loading) return <main className="authLoading"><Loader2 className="spin" /></main>;
   if (problem) return <main className="authLoading">{problem}<button onClick={logout}>Sign out</button></main>;
   if (!user) return <AuthScreen onAuthenticated={load} />;
-  if (!restaurant) return <main className="authPage">
-    <section className="authHero"><h1>Welcome, {user}.</h1><p>Set up your restaurant to start importing statements.</p></section>
+  if (!business) return <main className="authPage">
+    <section className="authHero"><h1>Welcome, {user}.</h1><p>Set up your business to start importing statements.</p></section>
     <section className="authCard"><form onSubmit={async event=>{
       event.preventDefault();
       const values = new FormData(event.currentTarget);
       const {error} = await backend().from("restaurants").insert({name:String(values.get("name")).trim(),kind:String(values.get("kind")).trim()});
-      if (error) return setProblem("Could not create the restaurant. Check your details and reload.");
+      if (error) return setProblem("Could not create the business. Check your details and reload.");
       await load().catch(()=>setProblem("Please reload to open your workspace."));
     }}>
-      <h2>New restaurant</h2>
-      <label>Restaurant name<input name="name" maxLength={120} required /></label>
-      <label>Restaurant type<input name="kind" maxLength={80} placeholder="Casual dining" required /></label>
+      <h2>New business</h2>
+      <label>Business name<input name="name" maxLength={120} required /></label>
+      <label>Business type<input name="kind" maxLength={80} placeholder="Retail, consulting, construction…" required /></label>
       <button className="primaryButton authSubmit">Create workspace</button>
       <button type="button" onClick={logout}>Sign out</button>
     </form></section>
   </main>;
 
-  const owner = restaurant.owner_id;
+  const owner = business.owner_id;
   const months = Array.from(new Set([month,...rows.map(r=>r.posted.slice(0,7))])).sort().reverse();
-  return <RestaurantDashboard data={report(restaurant, rows, month)} userName={user}
+  return <BusinessDashboard data={report(business, rows, month)} userName={user}
     months={months} onMonth={setMonth} onLogout={logout}
     onImportCsv={async input=>{
       const latest = await upload(owner,input);
@@ -87,7 +87,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
   const [error, setError] = useState("");
 
   const title = useMemo(
-    () => (mode === "login" ? "Sign in to your restaurant P&L" : "Create your restaurant workspace"),
+    () => (mode === "login" ? "Sign in to Grow" : "Create your business workspace"),
     [mode]
   );
 
@@ -133,10 +133,9 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
             <small>P&L for Business</small>
           </div>
         </div>
-        <h1>Know what your restaurant actually kept.</h1>
+        <h1>See what your business earned.</h1>
         <p>
-          Secure owner workspaces, restaurant-level access, deterministic P&L math, and plain-English
-          insights for every location.
+          Import statements, review income and expenses, and see your monthly profit in one place.
         </p>
       </section>
 
@@ -148,7 +147,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
           </button>
           <button className={mode === "register" ? "active" : ""} disabled={busy} onClick={() => {setMode("register"); setError(""); setNotice("");}} type="button">
             <UserPlus size={17} />
-            New restaurant
+            Create account
           </button>
         </div>
 
@@ -161,7 +160,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
           {mode === "register" ? (
             <>
               <label>
-                Owner name
+                Your name
                 <input value={ownerName} onChange={(event) => setOwnerName(event.target.value)} required />
               </label>
             </>

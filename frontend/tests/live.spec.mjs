@@ -37,8 +37,8 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
     await submit.click();
   }
   if(!production || process.env.TABLEPROOF_SIGNUP === "yes"){
-    await page.getByRole("button",{name:"New restaurant"}).click();
-    await page.getByLabel("Owner name").fill("TableProof QA");
+    await page.getByRole("button",{name:"Create account"}).click();
+    await page.getByLabel("Your name").fill("Grow QA");
     await credentials();
     if(production){
       await expect(page.locator(".formError, [role=status]")).toContainText("verification link",{timeout:20000});
@@ -51,11 +51,11 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
     // The retained test account already has a workspace. Never try to recreate it.
     expect(await create.isVisible()).toBe(false);
   } else if(await create.isVisible()){
-    await page.getByLabel("Restaurant name").fill("TableProof Test Cafe");
-    await page.getByLabel("Restaurant type").fill("Synthetic test data");
+    await page.getByLabel("Business name").fill("Northstar Studio");
+    await page.getByLabel("Business type").fill("Design consultancy");
     await create.click();
   }
-  const checkOwner=()=>expect(page.locator(".heroBand")).toContainText("TableProof Test Cafe",{timeout:20000});
+  const checkOwner=()=>expect(page.locator(".heroBand")).toContainText(production ? "TableProof Test Cafe" : "Northstar Studio",{timeout:20000});
   await checkOwner();
   await checkBrand(page);
   const tab=name=>page.locator("nav").getByRole("button",{name,exact:true}).click();
@@ -67,8 +67,12 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
     await expect(page.locator(".importStatus")).toContainText(status,{timeout:15000});
     await expect(file).toBeEnabled();
   };
-  const bank='Date,Description,Amount\n11/30/2026,Toast POS,500.25\n12/1/2026,Toast POS,"1,000.50"\n12/2/2026,Sysco,(200.25)\n12/3/2026,Toast Payroll,-100.15\n12/4/2026,Landlord,-80.10';
-  const card='Date,Memo,Amount\n12/5/26,Utility,14.99\n12/6/26,Sysco,-5.00';
+  // Reuse the exact historic files on production to check duplicate protection.
+  const bank=production ? 'Date,Description,Amount\n11/30/2026,Toast POS,500.25\n12/1/2026,Toast POS,"1,000.50"\n12/2/2026,Sysco,(200.25)\n12/3/2026,Toast Payroll,-100.15\n12/4/2026,Landlord,-80.10' :
+    'Date,Description,Amount,Category\n11/30/2026,Client A,500.25,Service income\n12/1/2026,Client B,"1,000.50",Service income\n12/2/2026,Contractor,(200.25),Subcontractors\n12/3/2026,Payroll,-100.15,Payroll & benefits\n12/4/2026,Landlord,-80.10,';
+
+  const card=production ? 'Date,Memo,Amount\n12/5/26,Utility,14.99\n12/6/26,Sysco,-5.00' :
+    'Date,Memo,Amount,Category\n12/5/26,Cloud tools,14.99,Software & subscriptions\n12/6/26,Contractor,-5.00,Subcontractors';
   await upload('Date,Memo,Amount\n02/31/26,Invalid,12',/date|invalid/i);
   await upload(bank,production ? /imported|duplicate|already/i : /CSV imported/i);
   await expect(month).toHaveValue("2026-12");
@@ -77,8 +81,18 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
   await upload(card,production ? /imported|duplicate|already/i : /CSV imported/i);
   await expect(page.locator(".transactionRow")).toHaveCount(6,{timeout:15000});
   const select=page.getByLabel("Category for Landlord");
+  await expect(select.locator("option")).not.toContainText([/Food & beverage|Delivery fees/]);
+  if(!production) {
+    await select.selectOption("Marketing & advertising");
+    await expect(select).toHaveValue("Marketing & advertising");
+  }
   await select.selectOption("Rent");
   await expect(select).toHaveValue("Rent",{timeout:10000});
+  if (!production) {
+    await page.getByLabel("CSV account type").selectOption("BANK");
+    await upload("Date,Description,Amount,Category\n12/7/26,Working capital,5000,Owner contributions & draws", /CSV imported/i);
+    await expect(page.locator(".transactionRow")).toHaveCount(7);
+  }
   await page.reload();
   await checkOwner();
   await page.getByTitle("Sign out").click();
@@ -93,8 +107,8 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
   const totals=page.locator(".pnlTotal strong");
   console.log("December",await totals.allTextContents());
   await expect.soft(totals).toHaveText(["$390.49","$610.01","61.0%"]);
-  await expect.soft(page.locator(".pnlRow").filter({hasText:"Food & beverage"})).toContainText("-$195.25");
-  await expect.soft(page.locator(".pnlRow").filter({hasText:"Revenue"})).toContainText("+100.0%");
+  await expect.soft(page.locator(".pnlRow").filter({hasText:production ? "Direct costs" : "Subcontractors"})).toContainText("-$195.25");
+  await expect.soft(page.locator(".pnlRow").filter({hasText:production ? "Revenue" : "Service income"})).toContainText("+100.0%");
   await month.selectOption("2026-11");
   await expect.soft(totals).toHaveText(["$0.00","$500.25","100.0%"]);
   await expect.soft(page.locator(".pnlRow").first()).toContainText("No prior baseline");
@@ -102,10 +116,15 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
   await tab("Dashboard");
   await expect.soft(page.locator(".profitBadge strong")).toHaveText("$610.01");
   await expect.soft(page.locator(".metricStrong .metricValue")).toHaveText("$1,000.50");
+  await expect(page.locator(".metric").filter({hasText:"Gross profit"})).toContainText("$805.25");
+  await expect(page.locator(".metric").filter({hasText:"Operating expenses"})).toContainText("$195.24");
+  await expect(page.locator(".content")).not.toContainText(/restaurant|food cost|prime cost|labor cost/i);
   await tab("Insights");
   await expect(page.locator(".insightGrid")).toContainText("$610.01");
   await tab("Ask");
   await expect.soft(page.locator(".answerBox")).toContainText("$610.01");
+  await page.getByLabel("Ask a question").selectOption("What was my gross profit?");
+  await expect(page.locator(".answerBox")).toContainText("$805.25");
   await page.getByTitle("Sign out").click();
   await expect(submit).toBeVisible({timeout:15000});
 });

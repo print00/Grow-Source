@@ -18,6 +18,7 @@ import {
   Upload
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { groups } from "../lib/books";
 import type { DashboardData } from "../lib/types";
 
 type TabId = "dashboard" | "transactions" | "pnl" | "insights" | "ask";
@@ -85,10 +86,10 @@ function MetricCard({
 }
 
 function OwnerFlow() {
-  const steps = ["Restaurant", "CSV upload", "Categorize", "Owner review", "P&L ready"];
+  const steps = ["Business", "CSV upload", "Categorize", "Review", "P&L ready"];
 
   return (
-    <div className="ownerFlow" aria-label="MVP progress">
+    <div className="ownerFlow" aria-label="Reporting workflow">
       {steps.map((step, index) => (
         <div className="flowStep" key={step}>
           <span>{index + 1}</span>
@@ -106,11 +107,10 @@ function Dashboard({ data }: { data: DashboardData }) {
     <div className="screen">
       <div className="heroBand">
         <div>
-          <p className="eyebrow">{data.restaurant.name} · {data.restaurant.month}</p>
-          <h1>Money kept, costs watched.</h1>
+          <p className="eyebrow">{data.business.name} · {data.business.month}</p>
+          <h1>Business overview</h1>
           <p className="heroCopy">
-            After food, labor, rent, delivery fees, utilities, and operating costs, the restaurant kept{" "}
-            {money.format(data.metrics.netProfit)}.
+            Income was {money.format(data.metrics.revenue)} and expenses were {money.format(data.metrics.expenses)} this month.
           </p>
         </div>
         <div className="profitBadge">
@@ -124,34 +124,25 @@ function Dashboard({ data }: { data: DashboardData }) {
 
       <div className="metricGrid">
         <MetricCard
-          label="Sales"
+          label="Total income"
           value={money.format(data.metrics.revenue)}
-          detail="Total restaurant revenue"
+          detail="All income categories"
           trend={data.metrics.revenueChangePercent}
           strong
         />
-        <MetricCard
-          label="Food cost"
-          value={percentage(data.metrics.foodCostPercent)}
-          detail={money.format(data.metrics.foodCost)}
-        />
-        <MetricCard
-          label="Labor cost"
-          value={percentage(data.metrics.laborCostPercent)}
-          detail={money.format(data.metrics.laborCost)}
-        />
-        <MetricCard
-          label="Prime cost"
-          value={percentage(data.metrics.primeCostPercent)}
-          detail={money.format(data.metrics.primeCost)}
-        />
+        <MetricCard label="Direct costs" value={money.format(data.metrics.directCosts)}
+          detail="Costs of goods and services" />
+        <MetricCard label="Gross profit" value={money.format(data.metrics.grossProfit)}
+          detail="Income less direct costs" />
+        <MetricCard label="Operating expenses" value={money.format(data.metrics.operatingExpenses)}
+          detail="Costs of running the business" />
       </div>
 
       <div className="twoColumn">
         <section className="panel">
           <div className="panelHeader">
             <div>
-              <p className="eyebrow">Every $1 of sales</p>
+              <p className="eyebrow">Share of income</p>
               <h2>Money flow</h2>
             </div>
             <Banknote size={22} />
@@ -295,7 +286,7 @@ function Transactions({
           </select>
         </div>
         <p>
-          Signed Amount and Debit/Credit columns are both supported. Amounts are normalized before P&L.
+          Use Date, Description and either Amount or Debit/Credit. An optional Category column can match the list below. Review suggestions and exclude transfers to avoid counting them twice.
         </p>
       </section>
 
@@ -321,7 +312,7 @@ function Transactions({
       <section className="tablePanel">
         <div className="transactionHeader">
           <span>Date</span>
-          <span>Vendor</span>
+          <span>Payee or payer</span>
           <span>Category</span>
           <span>Amount</span>
           <span>Status</span>
@@ -338,13 +329,11 @@ function Transactions({
               onCategory(transaction.id,event.target.value).catch(()=>{setImportFailed(true);setImportStatus("Could not save the category. Try again.");});
             }} aria-label={`Category for ${transaction.vendor}`}>
               {transaction.confidence !== "high" && <option value="" disabled>{transaction.category} (suggested)</option>}
-              <option>Revenue</option>
-              <option>Food & beverage</option>
-              <option>Labor</option>
-              <option>Rent</option>
-              <option>Delivery fees</option>
-              <option>Utilities</option>
-              <option>Other operating</option>
+              {Object.entries(groups).map(([group, labels]) => (
+                <optgroup key={group} label={group}>
+                  {labels.map(label => <option key={label} value={label}>{label}</option>)}
+                </optgroup>
+              ))}
             </select>
             <strong className={transaction.direction === "credit" ? "credit" : "debit"}>
               {money.format(transaction.amount)}
@@ -366,18 +355,22 @@ function ProfitAndLoss({ data }: { data: DashboardData }) {
     <div className="screen">
       <div className="sectionTitle">
         <div>
-          <p className="eyebrow">Deterministic calculation</p>
+          <p className="eyebrow">Monthly report</p>
           <h1>Profit & loss</h1>
         </div>
-        <div className="monthPill">{data.restaurant.month}</div>
+        <div className="monthPill">{data.business.month}</div>
       </div>
 
       <section className="pnlSheet">
+        {data.excludedCount > 0 && <p className="reportNote">
+          {data.excludedCount} {data.excludedCount === 1 ? "entry is" : "entries are"} excluded from profit and loss. Review in Transactions.
+        </p>}
+        {!data.pnlLines.length && <p className="reportNote">No income or expenses for this month.</p>}
         {data.pnlLines.map((line) => (
           <div className="pnlRow" key={line.label}>
             <div>
               <strong>{line.label}</strong>
-              <span>{line.kind === "revenue" ? "Money in" : "Money out"}</span>
+              <span>{line.kind === "revenue" ? "Income" : line.kind === "cogs" ? "Direct cost" : "Operating expense"}</span>
             </div>
             <span className={line.amount >= 0 ? "credit" : "debit"}>{money.format(line.amount)}</span>
             <small>{line.changePercent === null ? "No prior baseline" : formatChange(line.changePercent) + " vs last month"}</small>
@@ -432,9 +425,9 @@ function Ask({ data }: { data: DashboardData }) {
   const [question, setQuestion] = useState(data.questions[0]);
   const answer = useMemo(() => {
     const m = data.metrics;
-    if (question.includes("labor")) return "Labor cost " + money.format(m.laborCost) + " this month.";
-    if (question.includes("food")) return "Food and beverage cost " + money.format(m.foodCost) + " this month.";
-    return "Sales of " + money.format(m.revenue) + " less expenses of " + money.format(m.expenses) + " left " + money.format(m.netProfit) + ".";
+    if (question.includes("gross")) return "Income less direct costs was " + money.format(m.grossProfit) + " this month.";
+    if (question.includes("operating")) return "Operating expenses totaled " + money.format(m.operatingExpenses) + " this month.";
+    return "Income of " + money.format(m.revenue) + " less expenses of " + money.format(m.expenses) + " left " + money.format(m.netProfit) + ".";
   }, [data, question]);
 
   return (
@@ -464,7 +457,7 @@ function Ask({ data }: { data: DashboardData }) {
   );
 }
 
-export function RestaurantDashboard({
+export function BusinessDashboard({
   data,
   months, onMonth, onCategory,
   userName,
@@ -519,7 +512,7 @@ export function RestaurantDashboard({
         <div className="sidebarFooter">
           <div className="workspacePicker">
             <ActiveIcon size={18} />
-            <select aria-label="Reporting month" value={data.restaurant.month} onChange={e=>onMonth(e.target.value)}>
+            <select aria-label="Reporting month" value={data.business.month} onChange={e=>onMonth(e.target.value)}>
               {months.map(month=><option key={month}>{month}</option>)}
             </select>
           </div>

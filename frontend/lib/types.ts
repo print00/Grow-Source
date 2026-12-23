@@ -1,5 +1,6 @@
 export type DashboardData = {
-  restaurant: {
+  excludedCount: number;
+  business: {
     id: string;
     name: string;
     type: string;
@@ -10,13 +11,9 @@ export type DashboardData = {
     expenses: number;
     netProfit: number;
     profitMargin: number | null;
-    foodCost: number;
-    foodCostPercent: number | null;
-    laborCost: number;
-    laborCostPercent: number | null;
-    primeCost: number;
-    primeCostPercent: number | null;
-    averageDailySales: number;
+    directCosts: number;
+    grossProfit: number;
+    operatingExpenses: number;
     revenueChangePercent: number | null;
     profitChangePercent: number | null;
   };
@@ -54,18 +51,4 @@ export type DashboardData = {
     severity: "good" | "warning" | "alert";
   }>;
   questions: string[];
-};
-
-export type AuthSession = {
-  token: string;
-  user: {
-    id: string;
-    email: string;
-    name: string;
-  };
-  restaurants: Array<{
-    id: string;
-    name: string;
-    role: string;
-  }>;
 };

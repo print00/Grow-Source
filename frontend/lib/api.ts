@@ -9,12 +9,12 @@ export function backend() {
   return client ??= createClient(url,key);
 }
 
-export type Restaurant = {owner_id:string; name:string; kind:string};
+export type Business = {owner_id:string; name:string; kind:string};
 
 export async function workspace() {
   const { data, error } = await backend().from("restaurants").select("*").maybeSingle();
-  if (error) throw Error("Could not load your restaurant.");
-  return data as Restaurant | null;
+  if (error) throw Error("Could not load your business.");
+  return data as Business | null;
 }
 
 export async function entries(owner:string) {
