@@ -5,10 +5,17 @@ const production = process.env.TABLEPROOF_TARGET === "production";
 const site = production ? "https://grow-source.amplify.app" : "https://preview-ouqz--grow-source.amplify.app";
 test.use({channel: "chrome", trace:"off", screenshot:"off", video:"off"});
 test.setTimeout(120000);
+async function checkBrand(page) {
+  await expect(page).toHaveTitle("Grow : P&L for Business");
+  await expect(page.locator(".brand > span")).toHaveText("G");
+  await expect(page.locator(".brand strong")).toHaveText("Grow");
+  await expect(page.locator(".brand small")).toHaveText("P&L for Business");
+}
 test.beforeEach(async ({page})=>{
   page.setDefaultTimeout(15000);
   await page.goto(site);
   await expect(page.locator(".authSubmit")).toBeVisible({timeout:30000});
+  await checkBrand(page);
 });
 
 test("rejects incorrect credentials", async ({page})=>{
@@ -50,6 +57,7 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
   }
   const checkOwner=()=>expect(page.locator(".heroBand")).toContainText("TableProof Test Cafe",{timeout:20000});
   await checkOwner();
+  await checkBrand(page);
   const tab=name=>page.locator("nav").getByRole("button",{name,exact:true}).click();
   const month=page.getByLabel("Reporting month");
   await tab("Transactions");

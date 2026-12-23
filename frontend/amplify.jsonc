@@ -4,7 +4,7 @@
     "production": {
       "backend": {
         "auth": {
-          "appName": "TableProof",
+          "appName": "Grow",
           "emailAndPassword": {
             "enabled": true,
             "requireEmailVerification": true
@@ -21,7 +21,7 @@
   },
   "backend": {
     "auth": {
-      "appName": "TableProof",
+      "appName": "Grow",
       "emailAndPassword": {
         "enabled": true
       }

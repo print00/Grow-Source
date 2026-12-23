@@ -127,10 +127,10 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
     <main className="authPage">
       <section className="authHero">
         <div className="brand authBrand">
-          <span>TP</span>
+          <span>G</span>
           <div>
-            <strong>TableProof</strong>
-            <small>P&L for restaurants</small>
+            <strong>Grow</strong>
+            <small>P&L for Business</small>
           </div>
         </div>
         <h1>Know what your restaurant actually kept.</h1>

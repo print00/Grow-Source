@@ -491,10 +491,10 @@ export function RestaurantDashboard({
     <main>
       <aside className="sidebar">
         <div className="brand">
-          <span>TP</span>
+          <span>G</span>
           <div>
-            <strong>TableProof</strong>
-            <small>P&L for restaurants</small>
+            <strong>Grow</strong>
+            <small>P&L for Business</small>
           </div>
         </div>
 
