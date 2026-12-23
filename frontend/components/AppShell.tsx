@@ -17,13 +17,18 @@ export function AppShell() {
   async function load() {
     const {data:{session}} = await backend().auth.getSession();
     if (!session) return;
-    setUser(session.user.name || session.user.email || "Owner");
+    // Keep the sign-in form busy until we know whether setup is needed.
+    const ownerName = session.user.name || session.user.email || "Owner";
     const place = await workspace();
-    if (!place) return;
+    if (!place) {
+      setUser(ownerName);
+      return;
+    }
     const saved = await entries(place.owner_id);
     setRows(saved);
     setMonth(saved[0]?.posted.slice(0,7) || new Date().toISOString().slice(0,7));
     setRestaurant(place);
+    setUser(ownerName);
   }
 
   useEffect(()=>{

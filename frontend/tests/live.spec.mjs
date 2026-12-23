@@ -40,7 +40,10 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
   } else await credentials();
   const create=page.getByRole("button",{name:"Create workspace"});
   await expect(create.or(page.locator("nav"))).toBeVisible({timeout:20000});
-  if(await create.isVisible()){
+  if(production){
+    // The retained test account already has a workspace. Never try to recreate it.
+    expect(await create.isVisible()).toBe(false);
+  } else if(await create.isVisible()){
     await page.getByLabel("Restaurant name").fill("TableProof Test Cafe");
     await page.getByLabel("Restaurant type").fill("Synthetic test data");
     await create.click();
@@ -73,6 +76,8 @@ test("owner signup, workspace, CSV and P&L", async ({page})=>{
   await page.getByTitle("Sign out").click();
   await expect(submit).toBeVisible({timeout:15000});
   await credentials();
+  await expect(create.or(page.locator("nav"))).toBeVisible({timeout:20000});
+  expect(await create.isVisible()).toBe(false);
   await checkOwner();
   await tab("Transactions");
   await expect(select).toHaveValue("Rent");
