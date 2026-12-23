@@ -4,6 +4,9 @@ const read=(csv,accountType="BANK",signMode="AUTO")=>readCsv({csv,accountType,si
 const rows=read('Date,Description,Amount\n12/1/2026,Sales,"1,000.50"\n2026-12-02,Direct cost,(200.25)\n2026-12-03,Payroll,-100.15\n11/1/2026,Sales,500.25');
 const result=report({name:"Example"},rows,"2026-12");
 assert.equal(result.metrics.netProfit,700.1);
+assert.equal(report({},rows,"2026-11").metrics.expenses,0);
+assert.equal(report({},rows,"2026-11").metrics.directCosts,0);
+assert.equal(report({},rows,"2026-11").metrics.operatingExpenses,0);
 assert.equal(result.metrics.revenueChangePercent,100);
 assert.equal(result.metrics.directCosts,200.25);
 assert.equal(result.metrics.grossProfit,800.25);

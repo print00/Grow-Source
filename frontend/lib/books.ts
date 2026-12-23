@@ -119,8 +119,8 @@ export function report(business:{owner_id:string;name:string;kind:string}, rows:
   const excluded = inGroup(groups["Excluded from P&L"]);
   const summarize = (list: Row[]) => {
     const revenue = sum(list.filter(income));
-    const costs = -sum(list.filter(direct));
-    const overhead = -sum(list.filter(operating));
+    const costs = 0 - sum(list.filter(direct));
+    const overhead = 0 - sum(list.filter(operating));
     return {revenue, costs, overhead, profit:revenue-costs-overhead};
   };
   const {revenue,costs,overhead,profit} = summarize(current);
