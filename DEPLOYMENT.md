@@ -22,8 +22,9 @@ a separate shell. Commit the frontend and any new migrations. Run
 `bash deploy-amplify.sh preview` from the repository root, verify the preview,
 then run `bash deploy-amplify.sh production` only with production approval.
 Set AWS_AMPLIFY_PSQL_BIN to a psql 16+ path for security lint without Docker.
-The script copies migrations to the upload root because an upload containing
-only frontend/migrations left migrations pending. Check migration status
+Pushing main triggers an automatic production deployment. Keep SQL migrations
+in the repository's migrations/ directory where the Git deployment reads them.
+frontend/migrations links there for the local Amplify CLI. Check migration status
 from frontend with `aws amplifygen3 migration list --env production`.
 
 The production Git branch is main. Keep the remote in sync before triggering
