@@ -1,123 +1,82 @@
 "use client";
 
-import { Building2, Loader2, LockKeyhole, Store, UserPlus } from "lucide-react";
+import { Building2, Loader2, LockKeyhole, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { getDashboard, getMe, importCsv, login, register } from "../lib/api";
-import type { AuthSession, DashboardData } from "../lib/types";
+import { backend, workspace, entries, upload, type Restaurant } from "../lib/api";
+import { report, type Row } from "../lib/books";
 import { RestaurantDashboard } from "./RestaurantDashboard";
 
-const SESSION_KEY = "tableproof_session";
-
 export function AppShell() {
-  const [session, setSession] = useState<AuthSession | null>(null);
-  const [restaurantId, setRestaurantId] = useState<string>("");
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [refreshIndex, setRefreshIndex] = useState(0);
+  const [user,setUser] = useState("");
+  const [restaurant,setRestaurant] = useState<Restaurant|null>(null);
+  const [rows,setRows] = useState<Row[]>([]);
+  const [month,setMonth] = useState("");
+  const [loading,setLoading] = useState(true);
+  const [problem,setProblem] = useState("");
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem(SESSION_KEY);
-    if (!saved) {
-      setLoading(false);
-      return;
-    }
-
-    const parsed = JSON.parse(saved) as AuthSession;
-    getMe(parsed.token)
-      .then((fresh) => {
-        saveSession(fresh);
-      })
-      .catch(() => {
-        window.localStorage.removeItem(SESSION_KEY);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    if (!session || !restaurantId) {
-      return;
-    }
-
-    setDashboard(null);
-    getDashboard(session.token, restaurantId)
-      .then(setDashboard)
-      .catch(() => setError("Could not load this restaurant dashboard."));
-  }, [session, restaurantId, refreshIndex]);
-
-  function saveSession(nextSession: AuthSession) {
-    setSession(nextSession);
-    setRestaurantId(nextSession.restaurants[0]?.id ?? "");
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+  async function load() {
+    const {data:{session}} = await backend().auth.getSession();
+    if (!session) return;
+    setUser(session.user.name || session.user.email || "Owner");
+    const place = await workspace();
+    if (!place) return;
+    const saved = await entries(place.owner_id);
+    setRows(saved);
+    setMonth(saved[0]?.posted.slice(0,7) || new Date().toISOString().slice(0,7));
+    setRestaurant(place);
   }
 
-  function logout() {
-    window.localStorage.removeItem(SESSION_KEY);
-    setSession(null);
-    setDashboard(null);
-    setRestaurantId("");
+  useEffect(()=>{
+    load().catch(()=>setProblem("Unable to open the workspace. Please reload.")).finally(()=>setLoading(false));
+  },[]);
+
+  async function logout() {
+    const {error} = await backend().auth.signOut();
+    if (error) { setProblem("Sign out failed. Please retry."); return; }
+    window.location.reload();
   }
 
-  async function handleImportCsv(input: {
-    accountType: "BANK" | "CREDIT_CARD";
-    signMode: "AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE";
-    csv: string;
-  }) {
-    if (!session || !restaurantId) {
-      return;
-    }
+  if (loading) return <main className="authLoading"><Loader2 className="spin" /></main>;
+  if (problem) return <main className="authLoading">{problem}<button onClick={logout}>Sign out</button></main>;
+  if (!user) return <AuthScreen onAuthenticated={load} />;
+  if (!restaurant) return <main className="authPage">
+    <section className="authHero"><h1>Welcome, {user}.</h1><p>Set up your restaurant to start importing statements.</p></section>
+    <section className="authCard"><form onSubmit={async event=>{
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      const {error} = await backend().from("restaurants").insert({name:String(values.get("name")).trim(),kind:String(values.get("kind")).trim()});
+      if (error) return setProblem("Could not create the restaurant. Check your details and reload.");
+      await load().catch(()=>setProblem("Please reload to open your workspace."));
+    }}>
+      <h2>New restaurant</h2>
+      <label>Restaurant name<input name="name" maxLength={120} required /></label>
+      <label>Restaurant type<input name="kind" maxLength={80} placeholder="Casual dining" required /></label>
+      <button className="primaryButton authSubmit">Create workspace</button>
+      <button type="button" onClick={logout}>Sign out</button>
+    </form></section>
+  </main>;
 
-    await importCsv({
-      token: session.token,
-      restaurantId,
-      accountType: input.accountType,
-      signMode: input.signMode,
-      csv: input.csv
-    });
-    setRefreshIndex((current) => current + 1);
-  }
-
-  if (loading) {
-    return (
-      <main className="authLoading">
-        <Loader2 className="spin" size={28} />
-      </main>
-    );
-  }
-
-  if (!session) {
-    return <AuthScreen onAuthenticated={saveSession} />;
-  }
-
-  if (!dashboard) {
-    return (
-      <main className="authLoading">
-        <Loader2 className="spin" size={28} />
-        <p>{error || "Loading restaurant dashboard..."}</p>
-      </main>
-    );
-  }
-
-  return (
-    <RestaurantDashboard
-      data={dashboard}
-      restaurants={session.restaurants}
-      selectedRestaurantId={restaurantId}
-      userName={session.user.name}
-      onRestaurantChange={setRestaurantId}
-      onLogout={logout}
-      onImportCsv={handleImportCsv}
-    />
-  );
+  const owner = restaurant.owner_id;
+  const months = Array.from(new Set([month,...rows.map(r=>r.posted.slice(0,7))])).sort().reverse();
+  return <RestaurantDashboard data={report(restaurant, rows, month)} userName={user}
+    months={months} onMonth={setMonth} onLogout={logout}
+    onImportCsv={async input=>{
+      const latest = await upload(owner,input);
+      setRows(await entries(owner));
+      setMonth(latest);
+    }}
+    onCategory={async (id,category)=>{
+      const {error,data} = await backend().from("entries").update({category,confidence:"high"}).eq("id",id).select("id").single();
+      if (error || !data) throw Error("Could not save the category.");
+      setRows(list=>list.map(r=>r.id===id?{...r,category,confidence:"high"}:r));
+    }} />;
 }
 
-function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: AuthSession) => void }) {
+function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("owner@harborspoon.test");
-  const [password, setPassword] = useState("TableProof123!");
-  const [ownerName, setOwnerName] = useState("Sam Rivera");
-  const [restaurantName, setRestaurantName] = useState("Harbor Spoon Cafe");
-  const [restaurantType, setRestaurantType] = useState("Casual dining");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [ownerName, setOwnerName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -131,11 +90,21 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: AuthSessio
     setBusy(true);
     setError("");
     try {
-      const session =
-        mode === "login"
-          ? await login(email, password)
-          : await register({ email, password, ownerName, restaurantName, restaurantType });
-      onAuthenticated(session);
+      const auth = backend().auth;
+      if (mode === "register") {
+        const {data,error} = await auth.signUp.email({email:email.trim(),password,name:ownerName.trim(),callbackURL:window.location.origin});
+        if (error) throw Error("Could not register. Check your email and password or try signing in.");
+        if (!data?.session) {
+          setMode("login");
+          setPassword("");
+          setError("Check your email for a verification link, then sign in.");
+          return;
+        }
+      } else {
+        const {error} = await auth.signIn.email({email:email.trim(),password});
+        if (error) throw Error("Check your email and password and verify your account before signing in.");
+      }
+      await onAuthenticated();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong");
     } finally {
@@ -184,21 +153,8 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: AuthSessio
                 Owner name
                 <input value={ownerName} onChange={(event) => setOwnerName(event.target.value)} required />
               </label>
-              <label>
-                Restaurant name
-                <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} required />
-              </label>
-              <label>
-                Restaurant type
-                <input value={restaurantType} onChange={(event) => setRestaurantType(event.target.value)} required />
-              </label>
             </>
-          ) : (
-            <div className="demoHint">
-              <Store size={18} />
-              <span>Demo login: owner@harborspoon.test / TableProof123!</span>
-            </div>
-          )}
+          ) : null}
 
           <label>
             Email
@@ -219,7 +175,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: AuthSessio
 
           <button className="primaryButton authSubmit" type="submit" disabled={busy}>
             {busy ? <Loader2 className="spin" size={18} /> : null}
-            {mode === "login" ? "Sign in" : "Create workspace"}
+            {mode === "login" ? "Sign in" : "Register"}
           </button>
         </form>
       </section>

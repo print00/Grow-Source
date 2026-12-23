@@ -1,21 +1,30 @@
 {
   "name": "grow-source",
   "env": {
-    "production": {},
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "TableProof",
+          "emailAndPassword": {
+            "enabled": true,
+            "requireEmailVerification": true
+          }
+        }
+      }
+    },
     "preview": {}
   },
   "deploy": {
     "install": "npm ci",
     "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "TableProof",
+      "emailAndPassword": {
+        "enabled": true
+      }
+    }
   }
-  // Backend config (disabled for this --type; enable with `aws amplifygen3 local init --type fullstack`):
-  // "backend": {
-  //   "auth": {
-  //     "appName": "grow-source",
-  //     "emailAndPassword": {
-  //       "enabled": true
-  //     }
-  //   }
-  // }
 }

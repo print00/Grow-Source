@@ -1,4 +1,42 @@
-# TableProof Cloud Deployment
+# TableProof on AWS
+
+The live app is [grow-source](https://grow-source.amplify.app) in us-east-2.
+Next.js uses Amplify Gen 3 Auth and PostgreSQL through the browser SDK.
+The Spring Boot demo remains in the repository as a separate implementation.
+Its in-memory accounts and demo records are separate from Amplify.
+
+Use New restaurant to register. In production, open the verification email
+before signing in. Each account owns one restaurant. In Transactions,
+import a CSV with Date, Description and Amount or Debit/Credit columns.
+Use at most 2,000 rows per file. Confirm suggested categories before relying on
+reports. Re-importing the same file is blocked. Overlapping exports with
+different content can double count rows. The reporting month defaults to the
+latest imported month. A zero change indicator also covers missing or zero
+prior-period baselines.
+
+## Deploy from the repository root
+
+Use Node 24, the AWS CLI v2 with amplifygen3 and a signed-in profile in Ohio.
+Run `cd frontend && npm ci && npm run typecheck && node tests/books.mjs` in
+a separate shell. Commit the frontend and any new migrations. Run
+`bash deploy-amplify.sh preview` from the repository root, verify the preview,
+then run `bash deploy-amplify.sh production` only with production approval.
+Set AWS_AMPLIFY_PSQL_BIN to a psql 16+ path for security lint without Docker.
+The script copies migrations to the upload root because an upload containing
+only frontend/migrations left migrations pending. Check migration status
+from frontend with `aws amplifygen3 migration list --env production`.
+
+The production Git branch is main. Keep the remote in sync before triggering
+Git builds. Preview and production have separate databases and sign-ins.
+Use synthetic data in preview, where email verification is off.
+Never commit .secrets, amplify.local.json, build output or service credentials.
+
+## Earlier Render and Vercel demo
+
+These historical instructions refer to the previous frontend before the
+Amplify migration. The current frontend requires the Amplify backend.
+
+### Legacy setup
 
 Use Render's free plan for the Spring Boot API and Vercel for the Next.js frontend. This demo deployment does not provision PostgreSQL.
 

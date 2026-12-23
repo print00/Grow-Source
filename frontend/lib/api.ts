@@ -1,94 +1,38 @@
-import type { AuthSession, DashboardData } from "./types";
+import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { readCsv, type Upload, type Row } from "./books";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
-
-export async function login(email: string, password: string): Promise<AuthSession> {
-  const response = await fetch(`${API_URL}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password })
-  });
-
-  if (!response.ok) {
-    throw new Error("Invalid email or password");
-  }
-
-  return response.json();
+let client: ReturnType<typeof createClient<any>> | undefined;
+export function backend() {
+  const url = process.env.AMPLIFY_BACKEND_URL;
+  const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+  if (!url || !key) throw Error("Amplify backend is unavailable.");
+  return client ??= createClient(url,key);
 }
 
-export async function register(input: {
-  email: string;
-  password: string;
-  ownerName: string;
-  restaurantName: string;
-  restaurantType: string;
-}): Promise<AuthSession> {
-  const response = await fetch(`${API_URL}/api/auth/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input)
-  });
+export type Restaurant = {owner_id:string; name:string; kind:string};
 
-  if (!response.ok) {
-    throw new Error("Could not create account");
-  }
-
-  return response.json();
+export async function workspace() {
+  const { data, error } = await backend().from("restaurants").select("*").maybeSingle();
+  if (error) throw Error("Could not load your restaurant.");
+  return data as Restaurant | null;
 }
 
-export async function getMe(token: string): Promise<AuthSession> {
-  const response = await fetch(`${API_URL}/api/auth/me`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store"
-  });
-
-  if (!response.ok) {
-    throw new Error("Session expired");
-  }
-
-  return response.json();
-}
-
-export async function getDashboard(token: string, restaurantId: string): Promise<DashboardData> {
-  try {
-    const response = await fetch(`${API_URL}/api/restaurants/${restaurantId}/dashboard`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store"
-    });
-
-    if (!response.ok) {
-      throw new Error("Dashboard request failed");
-    }
-
-    return response.json();
-  } catch {
-    throw new Error("Dashboard request failed");
+export async function entries(owner:string) {
+  const all:Row[] = [];
+  for (;;) {
+    const {data,error} = await backend().from("entries").select("id,posted,vendor,description,cents,category,confidence")
+      .eq("owner_id",owner).order("posted",{ascending:false}).order("id").range(all.length,all.length+499);
+    if (error) throw Error("Could not load your transactions.");
+    if (!data.length) return all;
+    all.push(...data as Row[]);
   }
 }
 
-export async function importCsv(input: {
-  token: string;
-  restaurantId: string;
-  accountType: "BANK" | "CREDIT_CARD";
-  signMode: "AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE";
-  csv: string;
-}) {
-  const params = new URLSearchParams({
-    accountType: input.accountType,
-    signMode: input.signMode
-  });
-  const response = await fetch(`${API_URL}/api/restaurants/${input.restaurantId}/import-csv?${params}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${input.token}`,
-      "Content-Type": "text/csv"
-    },
-    body: input.csv
-  });
-
-  if (!response.ok) {
-    throw new Error("CSV import failed");
-  }
-
-  return response.json();
+export async function upload(owner:string,input:Upload) {
+  const items = readCsv(input);
+  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input.csv.trim().replaceAll("\r\n","\n")));
+  const batch = Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+  const {error} = await backend().from("entries").insert(items.map((item,line)=>({...item,line,batch,owner_id:owner})));
+  if (error) throw Error("Check for duplicate uploads, invalid values or a file over 2,000 rows.");
+  return items.map(item=>item.posted.slice(0,7)).sort().at(-1)!;
 }

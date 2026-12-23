@@ -94,7 +94,7 @@ function OwnerFlow() {
 }
 
 function Dashboard({ data }: { data: DashboardData }) {
-  const maxFlow = Math.max(...data.moneyFlow.map((item) => item.amount));
+  const maxFlow = Math.max(1,...data.moneyFlow.map((item) => item.amount));
 
   return (
     <div className="screen">
@@ -160,7 +160,7 @@ function Dashboard({ data }: { data: DashboardData }) {
                 <div className="barTrack">
                   <span
                     className={`barFill ${item.tone}`}
-                    style={{ width: `${Math.max(7, (item.amount / maxFlow) * 100)}%` }}
+                    style={{ width: `${Math.max(0, (item.amount / maxFlow) * 100)}%` }}
                   />
                 </div>
                 <small>{compactMoney.format(item.amount)}</small>
@@ -199,11 +199,15 @@ function Dashboard({ data }: { data: DashboardData }) {
   );
 }
 
+type SaveCategory = (id:string, category:string)=>Promise<void>;
+
 function Transactions({
+  onCategory,
   data,
   onImportCsv
 }: {
   data: DashboardData;
+  onCategory: SaveCategory;
   onImportCsv: (input: {
     accountType: "BANK" | "CREDIT_CARD";
     signMode: "AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE";
@@ -233,8 +237,8 @@ function Transactions({
         csv: await file.text()
       });
       setImportStatus("CSV imported and normalized. Review any low-confidence categories below.");
-    } catch {
-      setImportStatus("Could not import that CSV. Check the columns and try again.");
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : "Check the CSV columns.");
     } finally {
       setImporting(false);
       event.target.value = "";
@@ -320,7 +324,11 @@ function Transactions({
               <strong>{transaction.vendor}</strong>
               <small>{transaction.description}</small>
             </div>
-            <select defaultValue={transaction.category} aria-label={`Category for ${transaction.vendor}`}>
+            <select value={transaction.confidence === "high" ? transaction.category : ""} onChange={event=>{
+              setImportStatus("");
+              onCategory(transaction.id,event.target.value).catch(()=>setImportStatus("Could not save the category. Try again."));
+            }} aria-label={`Category for ${transaction.vendor}`}>
+              {transaction.confidence !== "high" && <option value="" disabled>{transaction.category} (suggested)</option>}
               <option>Revenue</option>
               <option>Food & beverage</option>
               <option>Labor</option>
@@ -344,10 +352,7 @@ function Transactions({
 }
 
 function ProfitAndLoss({ data }: { data: DashboardData }) {
-  const totalExpenses = data.pnlLines
-    .filter((line) => line.kind !== "revenue")
-    .reduce((sum, line) => sum + Math.abs(line.amount), 0);
-
+  const totalExpenses = data.metrics.expenses;
   return (
     <div className="screen">
       <div className="sectionTitle">
@@ -417,23 +422,10 @@ function Insights({ data }: { data: DashboardData }) {
 function Ask({ data }: { data: DashboardData }) {
   const [question, setQuestion] = useState(data.questions[0]);
   const answer = useMemo(() => {
-    if (question.includes("profit")) {
-      return `Sales were up ${formatChange(data.metrics.revenueChangePercent)}, but profit was down ${formatChange(
-        data.metrics.profitChangePercent
-      )}. The main reason is that food costs and delivery fees grew faster than sales.`;
-    }
-
-    if (question.includes("labor")) {
-      return `Labor cost was ${data.metrics.laborCostPercent.toFixed(1)}% of sales. That is workable for many restaurants, but it should be watched with prime cost.`;
-    }
-
-    if (question.includes("food")) {
-      return `Food cost was ${data.metrics.foodCostPercent.toFixed(1)}% of sales, and Sysco spending increased ${formatChange(
-        data.topVendors[0].changePercent
-      )}. That is the clearest place to review invoices first.`;
-    }
-
-    return `Start with food and delivery fees. Together they explain most of the month-over-month pressure on profit.`;
+    const m = data.metrics;
+    if (question.includes("labor")) return "Labor cost " + money.format(m.laborCost) + " this month.";
+    if (question.includes("food")) return "Food and beverage cost " + money.format(m.foodCost) + " this month.";
+    return "Sales of " + money.format(m.revenue) + " less expenses of " + money.format(m.expenses) + " left " + money.format(m.netProfit) + ".";
   }, [data, question]);
 
   return (
@@ -465,19 +457,18 @@ function Ask({ data }: { data: DashboardData }) {
 
 export function RestaurantDashboard({
   data,
-  restaurants,
-  selectedRestaurantId,
+  months, onMonth, onCategory,
   userName,
-  onRestaurantChange,
+
   onLogout,
   onImportCsv
 }: {
   data: DashboardData;
-  restaurants: Array<{ id: string; name: string; role: string }>;
-  selectedRestaurantId: string;
-  userName: string;
-  onRestaurantChange: (restaurantId: string) => void;
+  months:string[];
+  onMonth:(month:string)=>void;
+  userName:string;
   onLogout: () => void;
+  onCategory: SaveCategory;
   onImportCsv: (input: {
     accountType: "BANK" | "CREDIT_CARD";
     signMode: "AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE";
@@ -519,16 +510,8 @@ export function RestaurantDashboard({
         <div className="sidebarFooter">
           <div className="workspacePicker">
             <ActiveIcon size={18} />
-            <select
-              aria-label="Restaurant workspace"
-              value={selectedRestaurantId}
-              onChange={(event) => onRestaurantChange(event.target.value)}
-            >
-              {restaurants.map((restaurant) => (
-                <option key={restaurant.id} value={restaurant.id}>
-                  {restaurant.name}
-                </option>
-              ))}
+            <select aria-label="Reporting month" value={data.restaurant.month} onChange={e=>onMonth(e.target.value)}>
+              {months.map(month=><option key={month}>{month}</option>)}
             </select>
           </div>
           <div className="signedIn">
@@ -541,8 +524,9 @@ export function RestaurantDashboard({
       </aside>
 
       <div className="content">
+        {!data.transactions.length && activeTab==="dashboard" && <button className="primaryButton" onClick={()=>setActiveTab("transactions")}>Import your first CSV</button>}
         {activeTab === "dashboard" ? <Dashboard data={data} /> : null}
-        {activeTab === "transactions" ? <Transactions data={data} onImportCsv={onImportCsv} /> : null}
+        {activeTab === "transactions" ? <Transactions onCategory={onCategory} data={data} onImportCsv={onImportCsv} /> : null}
         {activeTab === "pnl" ? <ProfitAndLoss data={data} /> : null}
         {activeTab === "insights" ? <Insights data={data} /> : null}
         {activeTab === "ask" ? <Ask data={data} /> : null}

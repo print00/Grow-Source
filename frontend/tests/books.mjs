@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {readCsv,report} from "../lib/books.ts";
+const read=(csv,accountType="BANK",signMode="AUTO")=>readCsv({csv,accountType,signMode});
+const rows=read('Date,Description,Amount\n12/1/2026,Toast POS,"1,000.50"\n2026-12-02,Sysco,(200.25)\n2026-12-03,Toast Payroll,-100.15\n11/1/2026,Toast POS,500.25');
+const result=report({name:"Example"},rows,"2026-12");
+assert.equal(result.metrics.netProfit,700.1);
+assert.equal(result.metrics.revenueChangePercent,100);
+assert.equal(result.metrics.primeCost,300.4);
+assert.equal(read('Date,Memo,Debit,Credit\n12/1/26,Utility,1.34,')[0].cents,-134);
+assert.equal(read('Date,Memo,Amount\n12/1/26,Sales,9.90',"CREDIT_CARD")[0].cents,-990);
+assert.equal(read('Date,Memo,Amount\n12/1/26,Sales,9.90',"BANK","MONEY_OUT_POSITIVE")[0].cents,-990);
+assert.throws(()=>read("Date,Memo,Amount\n02/31/2026,invalid,1.23"));
+assert.throws(()=>read("Date,Memo,Amount\n02/28/2026,invalid,x"));
+assert.equal(report({},[],"2026-12").metrics.netProfit,0);
+console.log("P&L and CSV checks passed");
