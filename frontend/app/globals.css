@@ -186,7 +186,7 @@ nav {
   border-radius: 8px;
   background:
     linear-gradient(90deg, rgba(15, 18, 16, 0.92), rgba(15, 18, 16, 0.65)),
-    url("https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1600&q=80");
+    radial-gradient(ellipse at 72% 20%, #548d7b, #173f35 55%, #102c27);
   background-size: cover;
   background-position: center 42%;
   color: white;
@@ -786,7 +786,7 @@ h2 {
   grid-template-columns: 1fr minmax(360px, 480px);
   background:
     linear-gradient(90deg, rgba(15, 18, 16, 0.9), rgba(15, 18, 16, 0.38)),
-    url("https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=1800&q=80");
+    radial-gradient(ellipse at 72% 20%, #548d7b, #173f35 55%, #102c27);
   background-size: cover;
   background-position: center;
 }
