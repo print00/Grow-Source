@@ -77,9 +77,13 @@ function date(value: string) {
 }
 
 export function readCsv({ csv, accountType, signMode }: Upload): Entry[] {
+  if (csv.length > 5_000_000 || new TextEncoder().encode(csv).length > 5_000_000 || csv.includes("\0"))
+    throw Error("Use a valid text CSV up to 5 MB.");
   const rows: Record<string,string>[] = parse(csv, {
+    to: 2001, max_record_size: 65536,
     bom:true, trim:true, skip_empty_lines:true,
     columns: (cols:string[]) => {
+      if (cols.length > 100) throw Error("Use at most 100 columns.");
       const headers = cols.map(s => s.trim().toLowerCase().replace(/\W+/g,"_"));
       const named = headers.filter(Boolean);
       if (new Set(named).size !== named.length) throw Error("Duplicate CSV column names. Use one column per field.");
@@ -94,7 +98,7 @@ export function readCsv({ csv, accountType, signMode }: Upload): Entry[] {
     const vendor = field("vendor merchant payee customer client counterparty name") || description;
     const debit = money(field("debit withdrawal withdrawals charge charges purchase purchases") || "0");
     const credit = money(field("credit deposit deposits payment payments refund refunds") || "0");
-    if (!vendor || (debit && credit)) throw Error("Ambiguous transaction");
+    if (!vendor || vendor.length > 300 || description.length > 1000 || (debit && credit)) throw Error("Ambiguous transaction");
     const invert = signMode === "MONEY_OUT_POSITIVE" || (signMode === "AUTO" && accountType === "CREDIT_CARD");
     const cents = debit ? -Math.abs(debit) : credit ? Math.abs(credit) :
       money(field("amount signed_amount transaction_amount net value")) * (invert ? -1 : 1);

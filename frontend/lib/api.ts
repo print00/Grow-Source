@@ -5,7 +5,7 @@ let client: ReturnType<typeof createClient<any>> | undefined;
 export function backend() {
   const url = process.env.AMPLIFY_BACKEND_URL;
   const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
-  if (!url || !key) throw Error("Amplify backend is unavailable.");
+  if (!url || !key || (process.env.NODE_ENV === "production" && new URL(url).protocol !== "https:")) throw Error("Amplify backend is unavailable.");
   return client ??= createClient(url,key);
 }
 
