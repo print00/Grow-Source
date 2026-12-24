@@ -176,7 +176,9 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => Promise<void> 
               type="password"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
-              minLength={8}
+              minLength={mode === "register" ? 15 : 8}
+              maxLength={128}
+              placeholder={mode === "register" ? "At least 15 characters" : undefined}
               onChange={(event) => setPassword(event.target.value)}
               required
             />

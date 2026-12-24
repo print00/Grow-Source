@@ -230,6 +230,8 @@ function Transactions({
     setImporting(true);
     setImportStatus("");
     try {
+      if (!/\.csv$/i.test(file.name) || !file.size || file.size > 5_000_000)
+        throw Error("Choose a non-empty CSV file up to 5 MB.");
       await onImportCsv({
         accountType,
         signMode,
