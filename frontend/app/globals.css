@@ -1000,3 +1000,11 @@ h2 {
 
 .reportNote { margin: 14px 22px; color: var(--muted); }
 .transactionRow select { min-width: 0; }
+
+.statementPreview { min-width: 0; font-weight: 400; }
+.statementPreview h2 { font-size: 1.2rem; margin: 0 0 8px; }
+.statementPreview table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+.statementPreview th, .statementPreview td { padding: 8px; vertical-align: top; }
+.statementPreview tr > :last-child { text-align: right; }
+.statementPreview button { margin: 14px 10px 0 0; }
+.cancelStatement { padding: 11px 15px; background: white; color: var(--profit); border: 1px solid currentColor; border-radius: 8px; cursor: pointer; }

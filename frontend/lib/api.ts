@@ -34,8 +34,8 @@ export async function upload(owner:string,input:Upload) {
   const batch = Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
   const {error} = await backend().from("entries").insert(items.map((item,line)=>({...item,line,batch,owner_id:owner})));
   if (error?.code === "23505" || error?.code === "WRITE_CONFLICT") {
-    throw Error("This CSV was already imported or conflicts with existing rows. No rows were added.");
+    throw Error("This statement was already imported or conflicts with existing rows. No rows were added.");
   }
-  if (error) throw Error("Could not save the CSV. Check your connection and file contents.");
+  if (error) throw Error("Could not save the statement. Check your connection and file contents.");
   return items.map(item=>item.posted.slice(0,7)).sort().at(-1)!;
 }

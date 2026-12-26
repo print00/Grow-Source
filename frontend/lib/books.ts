@@ -165,7 +165,7 @@ export function report(business:{owner_id:string;name:string;kind:string}, rows:
     insights:current.length ? [
       {title:"Net result",detail:"Net profit was $"+(profit/100).toFixed(2)+" for "+month+".",severity:profit>=0?"good":"alert"},
       {title:"Review categories",detail:current.filter(r=>r.confidence!=="high").length+" transactions need review.",severity:"warning"}
-    ] : [{title:"Start with a statement",detail:"Upload a bank or credit card CSV under Transactions.",severity:"warning"}],
+    ] : [{title:"Start with a statement",detail:"Upload a bank or credit card CSV or PDF under Transactions.",severity:"warning"}],
     questions:["What was my net profit?","What was my gross profit?","How much did I spend on operating expenses?"]
   };
 }

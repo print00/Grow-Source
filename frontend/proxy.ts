@@ -7,6 +7,7 @@ export function proxy(request: NextRequest) {
   const policy = [
     "default-src 'none'",
     "script-src 'nonce-" + nonce + "' 'strict-dynamic'" + (dev ? " 'unsafe-eval'" : ""),
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

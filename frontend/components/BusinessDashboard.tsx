@@ -18,7 +18,8 @@ import {
   Upload
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { groups } from "../lib/books";
+import { readPdf } from "../lib/readPdf";
+import { groups, readCsv, type Entry, type Upload as LedgerUpload } from "../lib/books";
 import type { DashboardData } from "../lib/types";
 
 type TabId = "dashboard" | "transactions" | "pnl" | "insights" | "ask";
@@ -86,7 +87,7 @@ function MetricCard({
 }
 
 function OwnerFlow() {
-  const steps = ["Business", "CSV upload", "Categorize", "Review", "P&L ready"];
+  const steps = ["Business", "Statement", "Categorize", "Review", "P&L ready"];
 
   return (
     <div className="ownerFlow" aria-label="Reporting workflow">
@@ -214,11 +215,28 @@ function Transactions({
   const [selected, setSelected] = useState("all");
   const [accountType, setAccountType] = useState<"BANK" | "CREDIT_CARD">("BANK");
   const [signMode, setSignMode] = useState<"AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE">("AUTO");
+  const [preview, setPreview] = useState<{input: LedgerUpload; rows: Entry[]} | null>(null);
   const [importStatus, setImportStatus] = useState("");
   const [importFailed, setImportFailed] = useState(false);
   const [importing, setImporting] = useState(false);
   const questionable = data.transactions.filter((transaction) => transaction.confidence !== "high");
   const filtered = selected === "review" ? questionable : data.transactions;
+
+  async function confirmPdf() {
+    if (!preview || importing) return;
+    setImporting(true);
+    setImportFailed(false);
+    try {
+      await onImportCsv(preview.input);
+      setImportStatus("Statement imported. Review the categories below.");
+      setPreview(null);
+    } catch (error) {
+      setImportFailed(true);
+      setImportStatus(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      setImporting(false);
+    }
+  }
 
   async function handleFileSelected(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -229,9 +247,19 @@ function Transactions({
     setImportFailed(false);
     setImporting(true);
     setImportStatus("");
+    setPreview(null);
     try {
-      if (!/\.csv$/i.test(file.name) || !file.size || file.size > 5_000_000)
-        throw Error("Choose a non-empty CSV file up to 5 MB.");
+      if (!/\.(csv|pdf)$/i.test(file.name) || !file.size || file.size > 5_000_000)
+        throw Error("Choose a non-empty CSV or PDF up to 5 MB.");
+      if (/\.pdf$/i.test(file.name)) {
+        try {
+          const input = {accountType, signMode, csv: await readPdf(file)};
+          setPreview({input, rows: readCsv(input)});
+        } catch {
+          throw Error("Could not read this PDF reliably. Try an unlocked text statement with a transaction table or use CSV.");
+        }
+        return;
+      }
       await onImportCsv({
         accountType,
         signMode,
@@ -251,13 +279,13 @@ function Transactions({
     <div className="screen">
       <div className="sectionTitle">
         <div>
-          <p className="eyebrow">CSV to clean books</p>
+          <p className="eyebrow">Statement imports</p>
           <h1>Transactions</h1>
         </div>
         <label className="primaryButton uploadButton">
           <Upload size={18} />
-          {importing ? "Importing..." : "Upload CSV"}
-          <input accept=".csv,text/csv" type="file" onChange={handleFileSelected} disabled={importing} />
+          {importing ? "Importing..." : "Upload CSV or PDF"}
+          <input accept=".csv,text/csv,.pdf,application/pdf" type="file" onChange={handleFileSelected} disabled={importing} />
         </label>
       </div>
 
@@ -265,7 +293,7 @@ function Transactions({
         <div>
           <span>Card or account type</span>
           <select
-            value={accountType}
+            value={accountType} disabled={importing || !!preview}
             onChange={(event) => setAccountType(event.target.value as "BANK" | "CREDIT_CARD")}
             aria-label="CSV account type"
           >
@@ -274,9 +302,9 @@ function Transactions({
           </select>
         </div>
         <div>
-          <span>Amount signs in this CSV</span>
+          <span>Amount signs</span>
           <select
-            value={signMode}
+            value={signMode} disabled={importing || !!preview}
             onChange={(event) =>
               setSignMode(event.target.value as "AUTO" | "MONEY_IN_POSITIVE" | "MONEY_OUT_POSITIVE")
             }
@@ -288,10 +316,22 @@ function Transactions({
           </select>
         </div>
         <p>
-          Use Date, Description and either Amount or Debit/Credit. An optional Category column can match the list below. Review suggestions and exclude transfers to avoid counting them twice.
+          Choose a CSV or text PDF up to 5 MB. PDFs are read locally, up to 40 pages. Use Date, Description and either Amount or Debit/Credit. An optional Category column can match the list below. Review suggestions and exclude transfers to avoid counting them twice.
         </p>
       </section>
 
+      {preview && <section className="importStatus statementPreview" aria-label="Review statement">
+        <h2>Review {preview.rows.length} transactions</h2>
+        <strong>In {money.format(preview.rows.reduce((n,r)=>n+Math.max(0,r.cents),0)/100)} · Out {money.format(preview.rows.reduce((n,r)=>n-Math.min(0,r.cents),0)/100)}</strong>
+        <p>Compare dates, signs and totals with your statement. Cancel if anything is missing. Confirming saves these rows to your workspace.</p>
+        <div style={{maxHeight: 320, overflow: "auto"}}>
+          <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th></tr></thead>
+            <tbody>{preview.rows.map((r,i)=><tr key={i}><td>{r.posted}</td><td>{r.vendor}</td><td>{r.category}</td><td>{money.format(r.cents/100)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <button type="button" className="primaryButton" disabled={importing} onClick={confirmPdf}>Confirm import</button>
+        <button type="button" className="cancelStatement" disabled={importing} onClick={()=>setPreview(null)}>Cancel</button>
+      </section>}
       {importStatus ? <div className="importStatus" role={importFailed ? "alert" : "status"}>{importStatus}</div> : null}
 
       <div className="reviewStrip">
@@ -528,7 +568,7 @@ export function BusinessDashboard({
       </aside>
 
       <div className="content">
-        {!data.transactions.length && activeTab==="dashboard" && <button className="primaryButton" onClick={()=>setActiveTab("transactions")}>Import your first CSV</button>}
+        {!data.transactions.length && activeTab==="dashboard" && <button className="primaryButton" onClick={()=>setActiveTab("transactions")}>Import your first statement</button>}
         {activeTab === "dashboard" ? <Dashboard data={data} /> : null}
         {activeTab === "transactions" ? <Transactions onCategory={onCategory} data={data} onImportCsv={onImportCsv} /> : null}
         {activeTab === "pnl" ? <ProfitAndLoss data={data} /> : null}
